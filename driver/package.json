@@ -1,0 +1,9 @@
+{
+    "name": "dory-redis-client",
+    "version": "0.1.0",
+    "private": true,
+    "type": "module",
+    "dependencies": {
+        "ioredis": "5.8.2"
+    }
+}
