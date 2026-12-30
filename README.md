@@ -1,6 +1,6 @@
 # Redis Studio
 
-Redis Studio 0.3.1 provides a key browser and reviewed changes for [Dory](https://github.com/dorylab/dory). It requires App API v2 and host capability 0.46.2. The signed App Center package has a separate release cycle.
+Redis Studio 0.3.2 provides a key browser and reviewed changes for [Dory](https://github.com/dorylab/dory). It requires App API v2 and host capability 0.46.2. The signed App Center package has a separate release cycle.
 
 ## Upgrading from 0.2.0
 

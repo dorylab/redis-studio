@@ -4,7 +4,7 @@
     "type": "datasource",
     "id": "dory.redis-studio",
     "name": "Redis Studio",
-    "version": "0.3.1",
+    "version": "0.3.2",
     "publisher": "dorylab",
     "minHostVersion": "0.46.2",
     "ui": {

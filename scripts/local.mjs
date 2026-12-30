@@ -8,6 +8,7 @@ try {
         'package.json',
         'package-lock.json',
         'frontend',
+        'assets',
         'vite.config.ts',
         'driver',
         'tests',

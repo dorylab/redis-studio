@@ -28,6 +28,7 @@ for (const [runner, target] of [
     const filename = [id, version, target].join('-') + '.doryapp';
     const path = 'packages/dory-app-' + runner + '/' + filename;
     const unpack = name => execFileSync('tar', ['-xOzf', path, name], { maxBuffer: 4 * 1024 * 1024 });
+    assert.deepEqual(unpack('assets/icon.png'), readFileSync('assets/icon.png'), 'Package is missing the data source icon or it changed');
     const packed = JSON.parse(unpack('dory.manifest.json'));
     assert.deepEqual([packed.type, packed.id, packed.publisher, packed.version], [type, id, publisher, version]);
     const platform = JSON.parse(unpack('assets/dory-target.json'));
