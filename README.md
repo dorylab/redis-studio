@@ -1,6 +1,12 @@
 # Redis Studio
 
-Redis Studio 0.2.0 adds a key browser and reviewed changes for [Dory](https://github.com/dorylab/dory). It requires App API v2 and host capability 0.46.1. The signed App Center package has a separate release cycle.
+Redis Studio 0.3.0 adds a key browser and reviewed changes for [Dory](https://github.com/dorylab/dory). It requires App API v2 and host capability 0.46.2. The signed App Center package has a separate release cycle.
+
+## Upgrading from 0.2.0
+
+Install a host with the [reviewed mutation protocol](https://github.com/dorylab/dory/blob/a4b889e76ca720dfae9036db764ba8aae5e56255/packages/app-protocol/README.md#reviewed-mutations-and-background-batches) before upgrading the plugin. Move custom limits from `DORY_REDIS_BATCH_LIMITS` to `DORY_PLUGIN_BATCH_LIMITS`. This setting applies to all participating plugins. Finish or stop active work before restarting the host. Previous task summaries remain in the original audit log and are not imported into the new task panel.
+
+Redis Studio declares `approval: always`, `planChanges` and `redisVerify` in the manifest. The driver validates Redis selectors and TTL options, reads version tokens, identifies protected keys and proposes standard record changes. The host owns the frozen ID list, scope, approvals, cancellation and audit summaries. Work can request `prepareBatch` with `{"action":"expire","options":{"seconds":3600},"selector":{"pattern":"cache:*"}}` or use `ids` for an explicit list.
 
 ## Connections
 
@@ -21,7 +27,7 @@ Use Redis 7 or newer for writes. In addition to the relevant data commands, the 
 
 Select keys across pages or scan all matches of the displayed glob. The local Desktop host or Web server completes and deduplicates the scan before approval. SCAN does not provide a point-in-time snapshot. Unsupported keys, incomplete topology or a scan exceeding 100,000 keys block an all-match preview. Keys must be nonempty UTF-8 and at most 512 bytes.
 
-Approve each batch separately for deletion, expiration in seconds or removal of TTL. Administrators can set DORY_REDIS_BATCH_LIMITS to a JSON object mapping organization IDs to limits with a wildcard fallback. The default is 1,000 keys. The 1 MiB automatic guard skips large keys. Individual review allows a bounded recheck up to 8 MiB. Truncated and binary string previews stay read-only.
+Approve each batch separately for deletion, expiration in seconds or removal of TTL. Administrators can set DORY_PLUGIN_BATCH_LIMITS to a JSON object mapping organization IDs to limits with a wildcard fallback. The default is 1,000 keys. The 1 MiB automatic guard skips large keys. Individual review allows a bounded recheck up to 8 MiB. Truncated and binary string previews stay read-only.
 
 Leaving the page does not stop a scan or approved batch. Stop prevents further submissions and preserves completed work. Reopen the batch panel on the same host process to see results. The host retains recent previews in memory for an hour when idle and writes summary checkpoints to Dory audit history without raw values. Restart interrupts active jobs. Use one server process or sticky routing. Re-preview skipped, failed or remaining entries separately. Check unknown outcomes individually.
 
@@ -48,4 +54,4 @@ Run npm run test:e2e after installing Playwright Chromium to exercise both SDK h
 
 ## Protocol dependencies
 
-The protocol and SDK archives in vendor come from [Dory commit 8cc739b2](https://github.com/dorylab/dory/tree/8cc739b2134e73d605cf56ec0ad2c5658e5a77f9/packages). Both packages retain the App Kit 1.2.0 version. Run npm pack in packages/app-protocol and packages/app-sdk after installing the Yarn workspace dependencies to reproduce them. The lockfile records archive integrity.
+The protocol and SDK archives in vendor come from [Dory commit a4b889e7](https://github.com/dorylab/dory/tree/a4b889e76ca720dfae9036db764ba8aae5e56255/packages). Both packages retain the App Kit 1.2.0 version. Run npm pack in packages/app-protocol and packages/app-sdk after installing the Yarn workspace dependencies to reproduce them. The lockfile records archive integrity.

@@ -3,7 +3,8 @@ import { isUtf8 } from 'node:buffer';
 import type { RemoteConfig, Column } from '@getdory/app-protocol';
 import { tableMetadata, tableResult, type DriverOperations } from '@getdory/app-protocol/driver';
 import { clientFor, type Client } from './client.ts';
-import { version, change, keyName } from './changes.ts';
+import { planChanges } from './batch.ts';
+import { change, keyName } from './changes.ts';
 import { scanPage, detail, detailInput } from './browse.ts';
 import { z } from 'zod';
 import { invalid, safe, subset } from './shared.ts';
@@ -147,10 +148,7 @@ export async function connect({ remote }: RemoteConfig, signal: AbortSignal): Pr
                 });
             if (method === 'redisVerify') return read(s, c => verify(c, args));
             if (method === 'redisValue') return read(s, c => detail(c, detailInput.parse(args)));
-            if (method === 'redisVersions')
-                return read(s, async c => ({
-                    versions: await Promise.all(keysRequest.parse(args).keys.map(k => version(c, keyName.parse(k)).catch(() => 'error'))),
-                }));
+            if (method === 'planChanges') return read(s, c => planChanges(c, args));
             const input = keysRequest.safeParse(args);
             if (method !== 'inspectKeys' || !input.success) invalid();
             const rows = await read(s, client => Promise.all(input.data.keys.map(key => inspect(client, key))));

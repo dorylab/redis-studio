@@ -1,3 +1,4 @@
+import type { MutationCommand, TaskCommand, UpdateParams } from '@getdory/app-protocol';
 import { useState } from 'react';
 import { useDory, useDoryContext, Input, Select } from '@getdory/app-ui';
 import { useInfiniteQuery, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -22,25 +23,6 @@ type Page = {
     json: boolean;
     db: number;
     pattern: string;
-};
-type Task = {
-    id: string;
-    status: string;
-    action: string;
-    seconds?: number;
-    pattern?: string;
-    offset: number;
-    end: number;
-    total: number;
-    complete: boolean;
-    items: { key: string; warning?: string; outcome?: string }[];
-    time?: string;
-    success: number;
-    skipped: number;
-    failed: number;
-    unknown: number;
-    unchanged: number;
-    remaining: number;
 };
 const types = ['string', 'hash', 'list', 'set', 'zset', 'stream', 'json'];
 const counts = ['success', 'unchanged', 'skipped', 'failed', 'unknown', 'remaining'] as const;
@@ -76,14 +58,14 @@ export default function App() {
     const folders = [...new Set(rows.filter(r => r.key.includes(':')).map(r => r.key.split(':')[0]))].sort();
     const status = useQuery({
         queryKey: ['task', page],
-        queryFn: () => api.driver.task<{ task: Task | null }>({ op: 'status', page }),
+        queryFn: () => api.driver.task({ op: 'status', page }),
         retry: false,
         refetchInterval: q => (q.state.error ? false : ['running', 'scanning', 'stopping'].includes(q.state.data?.task?.status ?? '') ? 1200 : 6000),
     });
     const job = status.data?.task;
-    const log = useQuery({ queryKey: ['history'], queryFn: () => api.driver.task<Task[]>({ op: 'history' }), enabled: history, retry: false });
+    const log = useQuery({ queryKey: ['history'], queryFn: () => api.driver.task({ op: 'history' }), enabled: history, retry: false });
     const cmd = useMutation({
-        mutationFn: (args: Record<string, unknown>) => api.driver.task(args),
+        mutationFn: (args: TaskCommand) => api.driver.task(args),
         onSuccess: () => {
             go(0);
             void cache.invalidateQueries({ queryKey: ['task'] });
@@ -273,8 +255,8 @@ export default function App() {
                                                     op: 'prepare',
                                                     plan: {
                                                         action,
-                                                        ...(action === 'expire' && { seconds: Number(seconds) }),
-                                                        ...(all ? { pattern: effective } : { keys: selected }),
+                                                        ...(action === 'expire' && { options: { seconds: Number(seconds) } }),
+                                                        ...(all ? { selector: { pattern: effective } } : { ids: selected }),
                                                     },
                                                 })
                                             }
@@ -287,10 +269,10 @@ export default function App() {
                             {job && (
                                 <>
                                     <h3>
-                                        {t(job.status)} · {t(job.action === 'delete' ? 'del' : job.action)} {job.seconds} · {job.total}
+                                        {t(job.status)} · {t(job.action === 'delete' ? 'del' : job.action)} {job.options?.seconds} · {job.total}
                                     </h3>
                                     <code>
-                                        {job.pattern} {job.id}
+                                        {job.selector?.pattern} {job.id}
                                     </code>
                                     <p>
                                         {counts.map(c => (
@@ -334,13 +316,13 @@ export default function App() {
                                     {job.items.map(item => (
                                         <button
                                             className="entry"
-                                            key={item.key}
+                                            key={item.id}
                                             onClick={() => {
-                                                select(item.key);
+                                                select(item.id);
                                                 toggle(false);
                                             }}
                                         >
-                                            <code>{item.key}</code>
+                                            <code>{item.id}</code>
                                             <small>{t(item.warning ?? item.outcome ?? '')}</small>
                                         </button>
                                     ))}
@@ -404,7 +386,7 @@ function Editor({
         error(false);
     };
     const write = useMutation({
-        mutationFn: (params: object) => api.driver.task<{ verdict: string }>({ op: 'change', ...params }),
+        mutationFn: (change: MutationCommand) => api.driver.mutate(change),
         onSuccess: result => {
             reset();
             move('0');
@@ -413,11 +395,14 @@ function Editor({
             if (creating && result.verdict === 'matched') select(key);
         },
     });
-    const save = (values?: object) =>
-        write.mutate({
-            method: creating ? 'insert' : values ? 'update' : 'delete',
-            params: { table: 'keys', id: key, ...(!creating && { version: d?.version }), ...(values && { values }) },
-        });
+    const save = (values?: UpdateParams['values']) => {
+        const target = { table: 'keys', id: key };
+        if (creating && values) write.mutate({ method: 'insert', params: { ...target, values } });
+        else if (d) {
+            const params = { ...target, version: d.version };
+            write.mutate(values ? { method: 'update', params: { ...params, values } } : { method: 'delete', params });
+        }
+    };
     const update = (op: string) =>
         save({
             op,

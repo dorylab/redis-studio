@@ -34,11 +34,11 @@ for (const web of [true, false]) {
  const replies={
  redisPage:{pattern:"*",db:0,cursor:null,rows:[{key:"user:1001",type:"hash",ttlSeconds:-1}]},
  redisValue:{type:"hash",version:"abc",expiresAt:-1,items:[{field:"level",value:"normal"}]},
- studioTask:{task:null}
+ pluginTask:{task:null}
  };
- if(params?.args?.op==="change")window.last=params.args;
+ if(method==="pluginTask"&&params.op==="change")window.last=params.change;
  const context={connectionName:"Local",locale:"${locale}",theme:"${web ? 'dark' : 'light'}"};
- port.postMessage({id,result:method==="getContext"?context:replies[params.method]});
+ port.postMessage({id,result:method==="getContext"?context:replies[method==="pluginTask"?method:params.method]});
  };
  });
  </script><iframe width="1150" height="720" src="${frame}index.html#dory-nonce=12345678-1234-1234-1234-123456789012"></iframe>`,
@@ -53,7 +53,6 @@ for (const web of [true, false]) {
             await expect
                 .poll(() => page.evaluate(() => Reflect.get(window, 'last')))
                 .toEqual({
-                    op: 'change',
                     method: 'update',
                     params: { table: 'keys', id: 'user:1001', version: 'abc', values: { op: 'set', field: 'level', value: 'VIP' } },
                 });
