@@ -1,6 +1,6 @@
 {
     "name": "redis-studio",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "private": true,
     "type": "module",
     "engines": {
@@ -13,17 +13,35 @@
         "package": "dory-app package",
         "typecheck": "dory-app typecheck",
         "docs": "dory-app docs",
-        "package:local": "node scripts/local.mjs"
+        "package:local": "node scripts/local.mjs",
+        "test:e2e": "npm run build && playwright test"
     },
     "dependencies": {
-        "@getdory/app-protocol": "file:vendor/protocol.tgz",
+        "@getdory/app-protocol": "file:vendor/getdory-app-protocol-1.2.0.tgz",
+        "@getdory/app-sdk": "file:vendor/getdory-app-sdk-1.2.0.tgz",
+        "@getdory/app-ui": "1.2.0",
+        "@tanstack/react-query": "^5.108.4",
+        "react": "19.3.1",
+        "react-dom": "19.3.1",
         "zod": "4.6.7"
     },
     "devDependencies": {
         "@getdory/app-kit": "1.2.0",
+        "@playwright/test": "1.59.1",
         "@types/node": "24.10.0",
         "@types/pg": "8.20.0",
-        "typescript": "6.0.2"
+        "@types/react": "19.3.3",
+        "@types/react-dom": "19.3.0",
+        "typescript": "6.0.2",
+        "vite": "8.4.4"
     },
-    "description": "Read-only Redis data source for Dory Explorer, Work, charts, reports and Knowledge."
+    "description": "Browse and edit seven Redis data types on standalone, Sentinel and Cluster connections. Review changes and manage expiry in batches.",
+    "overrides": {
+        "@getdory/app-sdk": {
+            "@getdory/app-protocol": "$@getdory/app-protocol"
+        },
+        "@getdory/app-ui": {
+            "@getdory/app-sdk": "$@getdory/app-sdk"
+        }
+    }
 }

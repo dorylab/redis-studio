@@ -4,9 +4,9 @@
     "type": "datasource",
     "id": "dory.redis-studio",
     "name": "Redis Studio",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "publisher": "dorylab",
-    "minHostVersion": "0.46.0",
+    "minHostVersion": "0.46.1",
     "ui": {
         "root": "frontend/out",
         "entry": "/"
@@ -16,6 +16,16 @@
         "name": "Redis",
         "entry": "driver/index.cjs",
         "fields": [
+            {
+                "key": "mode",
+                "label": "Deployment (default Standalone)",
+                "kind": "select",
+                "options": [
+                    "Standalone",
+                    "Sentinel",
+                    "Cluster"
+                ]
+            },
             {
                 "key": "host",
                 "kind": "text",
@@ -111,16 +121,66 @@
                     "es": "Patrón de claves"
                 },
                 "required": false
+            },
+            {
+                "key": "nodes",
+                "label": "Seed addresses (host:port, one per line)",
+                "kind": "textarea"
+            },
+            {
+                "key": "master",
+                "label": "Sentinel service name",
+                "kind": "text",
+                "when": {
+                    "key": "mode",
+                    "value": "Sentinel"
+                }
+            },
+            {
+                "key": "sentinelUser",
+                "label": "Sentinel username",
+                "kind": "text",
+                "when": {
+                    "key": "mode",
+                    "value": "Sentinel"
+                }
+            },
+            {
+                "key": "sentinelPassword",
+                "label": "Sentinel password",
+                "kind": "password",
+                "when": {
+                    "key": "mode",
+                    "value": "Sentinel"
+                }
+            },
+            {
+                "key": "sentinelTLS",
+                "label": "TLS for Sentinel",
+                "kind": "boolean",
+                "when": {
+                    "key": "mode",
+                    "value": "Sentinel"
+                }
             }
         ],
         "capabilities": [
             "catalog.list",
             "schema.read",
-            "data.scan"
+            "data.scan",
+            "data.query",
+            "data.insert",
+            "data.update",
+            "data.delete"
         ],
         "methods": [
             "describeMetadata",
-            "inspectKeys"
+            "inspectKeys",
+            "redisPage",
+            "redisValue",
+            "redisBatch",
+            "redisVersions",
+            "redisVerify"
         ],
         "reads": [
             {
@@ -130,13 +190,34 @@
             {
                 "method": "inspectKeys",
                 "description": "Inspect 1 to 20 exact Redis keys with type, TTL in seconds, size and bounded value previews. Arguments: {keys:string[]}."
+            },
+            {
+                "method": "redisPage",
+                "description": "Browse keys with {pattern,cursor?}. Continue until cursor is absent."
+            },
+            {
+                "method": "redisValue",
+                "description": "Inspect {key,offset?,cursor?} with version. Table keys uses id=key. For insert use values {type,value,field?,score?}; update values {op:set|remove|append|prepend|expiry,field?,value?,score?,expiresAt?}. Strings and member values are text. expiry uses absolute Unix milliseconds or -1."
+            },
+            {
+                "method": "redisBatch",
+                "description": "Prepare only, never execute. {action:delete|persist|expire,seconds?,keys?:string[],pattern?:string}. Specify one of keys or pattern. Ask user to review each batch in Redis Studio."
+            },
+            {
+                "method": "redisVersions",
+                "description": "Read versions for up to 20 keys with {keys:string[]}."
             }
         ]
     },
     "workspace": {
         "mode": "composed",
-        "defaultView": "explorer",
+        "defaultView": "browser",
         "views": [
+            {
+                "id": "browser",
+                "title": "Redis Studio",
+                "path": "/"
+            },
             {
                 "id": "explorer",
                 "builtin": "dory.explorer"

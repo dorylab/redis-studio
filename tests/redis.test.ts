@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { open } from '../driver/src/index.ts';
 
-test('only bounded inspection and read-only metadata are exposed', async () => {
+test('rejects an invalid logical database', async () => {
     const invalid = { remote: { host: 'localhost', port: '6379', tls: 'Disabled', database: '-1' } };
     await assert.rejects(open(invalid), /INVALID_REQUEST/);
 });

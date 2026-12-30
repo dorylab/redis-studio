@@ -1,0 +1,200 @@
+body {
+    margin: 0;
+}
+main {
+    display: grid;
+    grid-template-columns: minmax(140px, 16%) minmax(300px, 32%) minmax(330px, 1fr);
+    grid-template-rows: 48px minmax(0, 1fr);
+    height: 100dvh;
+    background: var(--background);
+    color: var(--foreground);
+    font-size: 13px;
+    line-height: 1.5;
+    --line: 1px solid var(--border);
+    font-variant-numeric: tabular-nums;
+}
+main * {
+    box-sizing: border-box;
+    min-width: 0;
+    scrollbar-width: thin;
+}
+header,
+.bar,
+form,
+.row,
+button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+header {
+    grid-column: 1/-1;
+    border-bottom: var(--line);
+    padding: 0 16px;
+}
+header strong {
+    font-size: 15px;
+    margin-right: 8px;
+}
+aside,
+article,
+.browser,
+.drawer {
+    overflow: auto;
+    padding: 14px;
+    border-right: var(--line);
+}
+aside {
+    background: var(--muted);
+}
+article {
+    padding: 16px 20px;
+    overflow-wrap: anywhere;
+}
+i {
+    flex: 1;
+}
+button {
+    background: transparent;
+    color: inherit;
+    border: var(--line);
+    border-radius: 6px;
+    padding: 6px 10px;
+    cursor: pointer;
+    white-space: nowrap;
+    font: inherit;
+    flex-shrink: 0;
+}
+button:hover,
+.active {
+    background: var(--accent);
+    color: var(--accent-foreground);
+}
+button:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+button.primary {
+    background: var(--primary);
+    color: var(--primary-foreground);
+    border-color: transparent;
+}
+.danger,
+[role='alert'] {
+    color: var(--destructive);
+}
+span,
+small,
+legend,
+p,
+aside b,
+.blank {
+    color: var(--muted-foreground);
+}
+code,
+pre,
+textarea {
+    font:
+        12px/1.6 ui-monospace,
+        monospace;
+}
+pre {
+    white-space: pre-wrap;
+    max-height: 180px;
+    overflow: auto;
+    background: var(--muted);
+    padding: 10px;
+}
+.row button,
+aside button,
+.entry {
+    width: 100%;
+    border: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-align: left;
+}
+.row button {
+    flex: 1;
+    padding-inline: 3px;
+}
+.row code,
+.entry code {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.row small {
+    width: 44px;
+}
+.bar,
+form {
+    margin: 6px 0 14px;
+}
+.bar {
+    flex-wrap: wrap;
+}
+.bar input,
+.bar select,
+form input {
+    flex: 1;
+    min-width: 70px;
+}
+.browser {
+    display: flex;
+    flex-direction: column;
+}
+.scroll {
+    overflow: auto;
+}
+.blank {
+    display: grid;
+    height: 100%;
+    place-content: center;
+}
+.entry {
+    border-bottom: var(--line);
+    border-radius: 0;
+}
+.entry strong {
+    max-width: 45%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+fieldset {
+    margin-top: 20px;
+    border: var(--line);
+    border-radius: 8px;
+    padding: 12px;
+}
+textarea {
+    width: 100%;
+    min-height: 148px;
+    resize: vertical;
+    border: var(--line);
+    border-radius: 6px;
+    padding: 10px;
+    color: inherit;
+    background: var(--background);
+    margin: 10px 0;
+}
+.drawer {
+    position: fixed;
+    inset: 48px 0 0 auto;
+    width: min(520px, 100%);
+    background: var(--background);
+    border-left: var(--line);
+    box-shadow: 0 8px 36px #0002;
+    z-index: 2;
+}
+@media (max-width: 900px) {
+    aside {
+        display: none;
+    }
+    main {
+        grid-template-columns: minmax(275px, 40%) minmax(310px, 1fr);
+    }
+    header span {
+        display: none;
+    }
+}

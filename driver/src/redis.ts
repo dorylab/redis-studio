@@ -1,9 +1,12 @@
+import { verify } from './verify.ts';
 import { isUtf8 } from 'node:buffer';
 import type { RemoteConfig, Column } from '@getdory/app-protocol';
 import { tableMetadata, tableResult, type DriverOperations } from '@getdory/app-protocol/driver';
-import { Redis } from 'ioredis';
+import { clientFor, type Client } from './client.ts';
+import { version, change, keyName } from './changes.ts';
+import { scanPage, detail, detailInput } from './browse.ts';
 import { z } from 'zod';
-import { address, invalid, safe, subset } from './shared.ts';
+import { invalid, safe, subset } from './shared.ts';
 
 const columns: Column[] = [
     { name: 'key', type: 'TEXT' },
@@ -20,7 +23,7 @@ const keysRequest = z.strictObject({
         .max(20)
         .refine(keys => new Set(keys).size === keys.length),
 });
-async function inspect(client: Redis, key: string) {
+async function inspect(client: Client, key: string) {
     const [type, ttlSeconds] = await Promise.all([client.type(key), client.ttl(key)]);
     let preview: string | null = null;
     let size: number | null = null;
@@ -37,25 +40,9 @@ async function inspect(client: Redis, key: string) {
 }
 
 export async function connect({ remote }: RemoteConfig, signal: AbortSignal): Promise<DriverOperations> {
-    const { host, port, tls } = address(remote);
-    const db = Number(remote.database || 0);
-    if (!Number.isSafeInteger(db) || db < 0) invalid();
-    async function read<T>(s: AbortSignal, operation: (client: Redis) => Promise<T>) {
+    async function read<T>(s: AbortSignal, operation: (client: Client) => Promise<T>) {
         return safe(s, async () => {
-            const client = new Redis({
-                host,
-                port,
-                tls,
-                db,
-                username: remote.username,
-                password: remote.password,
-                lazyConnect: true,
-                enableReadyCheck: false,
-                retryStrategy: () => null,
-                connectTimeout: 8000,
-                commandTimeout: 8000,
-                maxRetriesPerRequest: 0,
-            });
+            const client = clientFor(remote);
             // ioredis otherwise prints raw connection failures to the process log.
             client.on('error', () => {});
             const abort = () => client.disconnect();
@@ -86,16 +73,13 @@ export async function connect({ remote }: RemoteConfig, signal: AbortSignal): Pr
             return read(s, async client => {
                 if (!index || offset === 0) {
                     const keys = new Set<string>();
-                    let cursor = '0';
+                    let cursor = '';
                     for (let n = 0; n < 64 && keys.size < 4096; n++) {
                         s.throwIfAborted();
-                        const [next, batch] = await client.scanBuffer(cursor, 'MATCH', remote.pattern || '*', 'COUNT', 100);
-                        for (const key of batch) {
-                            if (keys.size === 4096) break;
-                            if (key.length <= 512 && isUtf8(key)) keys.add(key.toString());
-                        }
-                        cursor = next.toString();
-                        if (cursor === '0') break;
+                        const batch = await scanPage(client, remote.pattern || '*', cursor);
+                        for (const key of batch.keys) if (keys.size < 4096) keys.add(key);
+                        if (!batch.cursor) break;
+                        cursor = batch.cursor;
                     }
                     index = Array.from(keys).sort();
                 }
@@ -106,8 +90,67 @@ export async function connect({ remote }: RemoteConfig, signal: AbortSignal): Pr
                 return { rows, nextOffset, hasMore: nextOffset < index.length, partial: true };
             });
         },
+        async query({ table, id, filter }, s) {
+            if (table !== 'keys' || filter) invalid();
+            const key = keyName.parse(id);
+            return read(s, async c => {
+                const d = await detail(c, { key, cursor: '0' });
+                const values = {
+                    type: d.type,
+                    expiresAt: d.expiresAt,
+                    ...(d.type === 'string' && d.items.length ? { value: d.items[0].value } : {}),
+                };
+                return { rows: d.type === 'none' ? [] : [{ id: key, version: d.version, values }], hasMore: false };
+            });
+        },
+        insert({ table, id, values }, s) {
+            if (table !== 'keys') invalid();
+            return read(s, c => change(c, keyName.parse(id), 'missing', values, 'insert'));
+        },
+        update({ table, id, values, version: v }, s) {
+            if (table !== 'keys') invalid();
+            return read(s, c => change(c, keyName.parse(id), z.string().parse(v), values, 'update'));
+        },
+        delete({ table, id, version: v }, s) {
+            if (table !== 'keys') invalid();
+            return read(s, c => change(c, keyName.parse(id), z.string().parse(v), {}, 'delete'));
+        },
         async invoke({ method, args }, s) {
             if (method === 'describeMetadata' && args.table === 'keys') return tableMetadata({ origin: 'declared', coverage: 'complete', columns });
+            if (method === 'redisPage')
+                return read(s, async c => {
+                    const pattern = z
+                        .string()
+                        .max(1024)
+                        .parse(args.pattern ?? remote.pattern ?? '*');
+                    const batch = await scanPage(
+                        c,
+                        pattern,
+                        z
+                            .string()
+                            .max(128)
+                            .parse(args.cursor ?? ''),
+                        args.complete === true,
+                    );
+                    if (!args.metadata) return batch;
+                    const rows = await Promise.all(
+                        batch.keys.map(async key => {
+                            const raw = await c.type(key);
+                            return { key, type: raw === 'ReJSON-RL' ? 'json' : raw, ttlSeconds: await c.ttl(key) };
+                        }),
+                    );
+                    const json = await c
+                        .call('COMMAND', 'INFO', 'JSON.GET')
+                        .then(r => Array.isArray(r) && !!r[0])
+                        .catch(() => false);
+                    return { ...batch, pattern, db: Number(remote.database || 0), rows, json };
+                });
+            if (method === 'redisVerify') return read(s, c => verify(c, args));
+            if (method === 'redisValue') return read(s, c => detail(c, detailInput.parse(args)));
+            if (method === 'redisVersions')
+                return read(s, async c => ({
+                    versions: await Promise.all(keysRequest.parse(args).keys.map(k => version(c, keyName.parse(k)).catch(() => 'error'))),
+                }));
             const input = keysRequest.safeParse(args);
             if (method !== 'inspectKeys' || !input.success) invalid();
             const rows = await read(s, client => Promise.all(input.data.keys.map(key => inspect(client, key))));

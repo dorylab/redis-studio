@@ -3,7 +3,17 @@ import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:f
 import { join } from 'node:path';
 const temp = mkdtempSync('.local-');
 try {
-    for (const path of ['dory.config.json', 'package.json', 'package-lock.json', 'driver', 'tests', 'tsconfig.base.json']) {
+    for (const path of [
+        'dory.config.json',
+        'package.json',
+        'package-lock.json',
+        'frontend',
+        'vite.config.ts',
+        'driver',
+        'tests',
+        'tsconfig.base.json',
+        'tsconfig.tooling.json',
+    ]) {
         cpSync(path, join(temp, path), { recursive: true });
     }
     const manifest = JSON.parse(readFileSync('dory.manifest.json', 'utf8'));

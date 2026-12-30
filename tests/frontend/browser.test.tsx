@@ -1,0 +1,57 @@
+import { test, expect } from '@playwright/test';
+
+for (const web of [true, false]) {
+    for (const [locale, save] of [
+        ['zh', '保存'],
+        ['en', 'Save'],
+        ['ja', '保存'],
+        ['es', 'Guardar'],
+    ]) {
+        test((web ? 'Web' : 'Desktop') + ' ' + locale + ' binds the selected Hash field and version', async ({ page }) => {
+            const origin = 'http://127.0.0.1:7304';
+            // Exercise both SDK handshakes without starting a Dory account or writing to Redis.
+            await page.route(origin + '/**', route => {
+                const path = new URL(route.request().url()).pathname;
+                if (path !== '/') return route.fulfill({ path: '.dory/build/frontend/out' + path.replace(/^\/(dory-app|desktop)/, '') });
+                const frame = web ? '/dory-app/' : '/desktop/';
+                return route.fulfill({
+                    contentType: 'text/html',
+                    body: `<script>
+ addEventListener("message",event=>{
+ if(event.data.type!=='dory:hello')return;
+ let port=event.ports[0];
+ if(!port){
+ const channel=new MessageChannel();
+ port=channel.port1;
+ event.source.postMessage({type:"dory:connect",apiVersion:2},"*",[channel.port2]);
+ }
+ port.onmessage=({data:{id,method,params}})=>{
+ const replies={
+ redisPage:{pattern:"*",db:0,cursor:null,rows:[{key:"user:1001",type:"hash",ttlSeconds:-1}]},
+ redisValue:{type:"hash",version:"abc",expiresAt:-1,items:[{field:"level",value:"normal"}]},
+ studioTask:{task:null}
+ };
+ if(params?.args?.op==="change")window.last=params.args;
+ const context={connectionName:"Local",locale:"${locale}",theme:"${web ? 'dark' : 'light'}"};
+ port.postMessage({id,result:method==="getContext"?context:replies[params.method]});
+ };
+ });
+ </script><iframe width="1150" height="720" src="${frame}index.html#dory-nonce=12345678-1234-1234-1234-123456789012"></iframe>`,
+                });
+            });
+            await page.goto(origin);
+            const frame = page.frameLocator('iframe');
+            await frame.getByText('user:1001', { exact: true }).click();
+            await frame.getByText('normal', { exact: true }).click();
+            await frame.locator('textarea').fill('VIP');
+            await frame.getByText(save, { exact: true }).click();
+            await expect
+                .poll(() => page.evaluate(() => Reflect.get(window, 'last')))
+                .toEqual({
+                    op: 'change',
+                    method: 'update',
+                    params: { table: 'keys', id: 'user:1001', version: 'abc', values: { op: 'set', field: 'level', value: 'VIP' } },
+                });
+        });
+    }
+}

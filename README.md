@@ -1,16 +1,29 @@
 # Redis Studio
 
-Read-only data source for [Dory](https://github.com/dorylab/dory). Requires a host with API v2 and capability level 0.46.0 or newer. This source checkout is independent of the signed App Center catalog.
+Redis Studio 0.2.0 adds a key browser and reviewed changes for [Dory](https://github.com/dorylab/dory). It requires App API v2 and host capability 0.46.1. The signed App Center package has a separate release cycle.
 
-## Connect
+## Connections
 
-Enter the standalone Redis host, port, ACL credentials and optional numeric database (default 0). The optional key pattern filters the Explorer preview. It is not an access policy. Restrict key access with the Redis account. Sentinel and Cluster discovery are outside this release. Use Verify for TLS with server identity checks. Disabled sends traffic in plaintext and is intended for isolated test networks.
+Existing standalone connections keep their host, port, TLS, ACL and logical database settings. Choose Sentinel for a service name and Sentinel seeds, or Cluster for seed nodes and DB 0. Enter additional addresses as one host and port per line. Sentinel credentials and TLS are separate from data node credentials. Verify TLS certificates on untrusted networks. Cluster nodes and discovered primaries must be reachable from the Desktop host or the self-hosted Web server.
 
-Use a restricted account. Desktop connects from the Mac. A self-hosted Web installation connects from its Linux server. Save credentials in the Dory connection form only.
+The connection pattern sets the initial scan. Use Redis ACLs to restrict access. The pattern and the browser type filter are display controls. Native Explorer retains its bounded preview of up to 4,096 UTF-8 keys. Use the custom browser for incremental SCAN, exact key lookup and member pages.
 
-Browse the keys table for type, remaining lifetime in seconds, size and a string preview of up to 256 bytes. A TTL of -1 means persistent and -2 means absent. Non-string values show size where available. Preview scans are partial, bounded to 64 SCAN calls and 4,096 UTF-8 keys of at most 512 bytes. Refresh the first page to rebuild the index.
+## Changing data
 
-In Work, use inspectKeys with 1–20 distinct exact keys to make a chart or report over that set. Values can change between reads. Set REDIS_TEST_PORT to the port of a disposable local Redis to include the live test.
+Use Redis 7 or newer for writes. In addition to the relevant data commands, the guard needs EVAL, TYPE, MEMORY USAGE, DUMP and PEXPIRETIME. Read-only accounts can still use Explorer. Dory requires Work read and write permissions, SQL read and write permissions and access to this connection. An existing Work plugin allowlist also applies. Work proposals require explicit approval even in full mode.
+
+- Create or edit strings, hash fields, list positions, sets and sorted sets. Select an existing row before editing it. Updates keep the expiration by default.
+- Append a Stream entry as a JSON object with string values. Remove entries by ID. Removal can affect consumer groups.
+- RedisJSON requires the module and COMMAND INFO for discovery. Use $ for a document and simple paths such as $.address.city or $.items[0] for nodes. Delete the whole key separately. A string containing JSON remains a string.
+- Each update or deletion compares serialized contents and absolute expiry inside Redis. A stale preview cannot overwrite a newer value. Verify uncertain outcomes by refreshing before another attempt. No automatic replay occurs.
+
+## Batch tasks
+
+Select keys across pages or scan all matches of the displayed glob. The local Desktop host or Web server completes and deduplicates the scan before approval. SCAN does not provide a point-in-time snapshot. Unsupported keys, incomplete topology or a scan exceeding 100,000 keys block an all-match preview. Keys must be nonempty UTF-8 and at most 512 bytes.
+
+Approve each batch separately for deletion, expiration in seconds or removal of TTL. Administrators can set DORY_REDIS_BATCH_LIMITS to a JSON object mapping organization IDs to limits with a wildcard fallback. The default is 1,000 keys. The 1 MiB automatic guard skips large keys. Individual review allows a bounded recheck up to 8 MiB. Truncated and binary string previews stay read-only.
+
+Leaving the page does not stop a scan or approved batch. Stop prevents further submissions and preserves completed work. Reopen the batch panel on the same host process to see results. The host retains recent previews in memory for an hour when idle and writes summary checkpoints to Dory audit history without raw values. Restart interrupts active jobs. Use one server process or sticky routing. Re-preview skipped, failed or remaining entries separately. Check unknown outcomes individually.
 
 ## Build and test
 
@@ -29,6 +42,10 @@ Install the local archive from `dist/local` through App Center to test a real se
 
 `npm run package` builds an unsigned review archive under `dist`. Pushes run verification and packaging only. Publishing requires an explicit workflow dispatch and [App Center review](https://github.com/dorylab/dory-apps#publish-a-data-source).
 
-## Protocol dependency
+## Integration checks
 
-The [protocol source](https://github.com/dorylab/dory/tree/eed8d4a1b70d93b422e7148f814a289073babb91/packages/app-protocol) is pinned as `vendor/protocol.tgz` for the host features used here. Its source package retains the App Kit 1.2.0 version. To reproduce it, check out that commit of Dory, install the Yarn workspace dependencies and run `npm pack` inside `packages/app-protocol`. The lockfile records the archive integrity.
+Run npm run test:e2e after installing Playwright Chromium to exercise both SDK handshakes in four locales using a simulated host. For live tests use a disposable local Redis. Set REDIS_TEST_PORT and optionally REDIS_JSON=1. For the topology tests run node --test tests/crud.test.ts with TEST_MODE=Cluster or TEST_MODE=Sentinel and Sentinel service name mymaster. The tests write generated keys.
+
+## Protocol dependencies
+
+The protocol and SDK archives in vendor come from [Dory commit 8cc739b2](https://github.com/dorylab/dory/tree/8cc739b2134e73d605cf56ec0ad2c5658e5a77f9/packages). Both packages retain the App Kit 1.2.0 version. Run npm pack in packages/app-protocol and packages/app-sdk after installing the Yarn workspace dependencies to reproduce them. The lockfile records archive integrity.
