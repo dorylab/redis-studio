@@ -1,3 +1,4 @@
+import manifest from '../../dory.manifest.json' with { type: 'json' };
 import { test, expect } from '@playwright/test';
 
 for (const web of [true, false]) {
@@ -12,8 +13,12 @@ for (const web of [true, false]) {
             // Exercise both SDK handshakes without starting a Dory account or writing to Redis.
             await page.route(origin + '/**', route => {
                 const path = new URL(route.request().url()).pathname;
-                if (path !== '/') return route.fulfill({ path: '.dory/build/frontend/out' + path.replace(/^\/(dory-app|desktop)/, '') });
-                const frame = web ? '/dory-app/' : '/desktop/';
+                const webBase = '/dory-app/' + manifest.id + '/' + manifest.version + '/';
+                const frame = web ? webBase : '/desktop/';
+                if (path !== '/') {
+                    const relative = path.startsWith(webBase) ? path.slice(webBase.length) : path.replace(/^\/(desktop\/)?/, '');
+                    return route.fulfill({ path: '.dory/build/frontend/out/' + relative });
+                }
                 return route.fulfill({
                     contentType: 'text/html',
                     body: `<script>
