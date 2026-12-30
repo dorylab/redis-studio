@@ -7,7 +7,15 @@ test('rejects an invalid logical database', async () => {
     await assert.rejects(open(invalid), /INVALID_REQUEST/);
 });
 test('a live key scan remains partial and arbitrary commands are denied', { skip: !process.env.REDIS_TEST_PORT }, async () => {
-    const session = await open({ remote: { host: '127.0.0.1', port: process.env.REDIS_TEST_PORT!, tls: 'Disabled' } });
+    const session = await open({
+        remote: {
+            host: '127.0.0.1',
+            port: process.env.REDIS_TEST_PORT!,
+            tls: 'Disabled',
+            mode: process.env.TEST_MODE ?? 'Standalone',
+            master: 'mymaster',
+        },
+    });
     try {
         const page = await session.scan({ table: 'keys', offset: 0, limit: 5 });
         assert.equal(page.partial, true);

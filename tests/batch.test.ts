@@ -70,3 +70,62 @@ test('batch preview validates the selection, never writes and preserves expirati
         await client.close();
     }
 });
+
+test('type-filtered all matches and exact retries cannot include another type', { skip: !process.env.REDIS_TEST_PORT }, async () => {
+    const client = await open({
+        remote: {
+            host: '127.0.0.1',
+            port: process.env.REDIS_TEST_PORT!,
+            tls: 'Disabled',
+            mode: process.env.TEST_MODE ?? 'Standalone',
+            master: 'mymaster',
+        },
+    });
+    const prefix = 'dory-filter-' + randomUUID() + ':';
+    const table = 'keys';
+    const ids: string[] = [];
+    const selector = { pattern: prefix + '*' };
+    const request = async (plan: object, cursor?: string) => batchPage.parse(await client.invoke({ method: 'planChanges', args: { plan, cursor } }));
+    const remove = async (id: string) => {
+        const row = (await client.query({ table, id, limit: 1 })).rows[0];
+        if (row) await client.delete({ id, table, version: row.version! });
+    };
+    try {
+        const types = ['string', 'hash', 'list', 'set', 'zset', 'stream', ...(process.env.REDIS_JSON ? ['json'] : [])];
+        for (const type of types) {
+            const id = prefix + type;
+            const values = {
+                type,
+                value: ['json', 'stream'].includes(type) ? '{"event":"test"}' : 'test',
+                ...(type === 'hash' ? { field: 'test' } : type === 'json' ? { field: '$' } : type === 'zset' ? { score: 2 } : {}),
+            };
+            await client.insert({ table, id, values });
+            ids.push(id);
+        }
+        await assert.rejects(request({ action: 'delete', selector, options: { type: 'unsupported' } }), /INVALID_REQUEST/);
+        for (const type of types) {
+            for (const action of ['delete', 'expire', 'persist']) {
+                const options = { type, ...(action === 'expire' && { seconds: 60 }) };
+                const found = new Set<string>();
+                let cursor: string | undefined;
+                do {
+                    const page = await request({ action, selector, options }, cursor);
+                    for (const item of page.items) found.add(item.id);
+                    cursor = page.cursor ?? undefined;
+                } while (cursor);
+                assert.deepEqual([...found], [prefix + type]);
+            }
+        }
+        const id = prefix + 'hash';
+        const plan = { action: 'delete', ids: [id], options: { type: 'hash' } };
+        const [snapshot] = (await request(plan)).items;
+        assert.ok('version' in snapshot);
+        await remove(id);
+        await client.insert({ table, id, values: { type: 'string', value: 'replacement' } });
+        assert.deepEqual((await request(plan)).items, [{ id, warning: 'differentType' }]);
+        await assert.rejects(client.delete({ table, id, version: snapshot.version }), /SNAPSHOT_CHANGED/);
+    } finally {
+        for (const id of ids) await remove(id);
+        await client.close();
+    }
+});

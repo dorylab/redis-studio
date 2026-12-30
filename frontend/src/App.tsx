@@ -1,5 +1,5 @@
 import type { MutationCommand, TaskCommand, UpdateParams } from '@getdory/app-protocol';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useDory, useDoryContext, Input, Select } from '@getdory/app-ui';
 import { useInfiniteQuery, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useText } from './text';
@@ -63,6 +63,18 @@ export default function App() {
         refetchInterval: q => (q.state.error ? false : ['running', 'scanning', 'stopping'].includes(q.state.data?.task?.status ?? '') ? 1200 : 6000),
     });
     const job = status.data?.task;
+    // Refresh after the host finishes each approved slice, not when it accepts the command.
+    // Polling also observes jobs completed while the drawer was closed or the workspace was away.
+    const settledBatch =
+        job && ((job.status === 'ready' && job.offset > 0) || ['done', 'failed', 'stopped'].includes(job.status))
+            ? [job.id, job.status, job.offset].join(':')
+            : null;
+    useEffect(() => {
+        if (!settledBatch) return;
+        void cache.invalidateQueries({ queryKey: ['keys'] });
+        void cache.invalidateQueries({ queryKey: ['detail'] });
+        void cache.invalidateQueries({ queryKey: ['history'] });
+    }, [cache, settledBatch]);
     const log = useQuery({ queryKey: ['history'], queryFn: () => api.driver.task({ op: 'history' }), enabled: history, retry: false });
     const cmd = useMutation({
         mutationFn: (args: TaskCommand) => api.driver.task(args),
@@ -72,6 +84,11 @@ export default function App() {
             void cache.invalidateQueries({ queryKey: ['history'] });
         },
     });
+    const scope = effective + (filter ? ' · TYPE ' + filter : '');
+    const options = {
+        ...(action === 'expire' && { seconds: Number(seconds) }),
+        ...(all && filter && { type: filter }),
+    };
     const select = (key: string) => {
         open(key);
         create(false);
@@ -231,12 +248,12 @@ export default function App() {
                                             {t('chosen')} · {selected.length}
                                         </option>
                                         <option value="all">
-                                            {t('all')} · {effective}
+                                            {t('all')} · {scope}
                                         </option>
                                     </Select>
                                     {all && (
                                         <p>
-                                            {t('scanNote')} · MATCH <code>{effective}</code>
+                                            {t('scanNote')} · MATCH <code>{scope}</code>
                                         </p>
                                     )}
                                     <div className="bar">
@@ -255,7 +272,7 @@ export default function App() {
                                                     op: 'prepare',
                                                     plan: {
                                                         action,
-                                                        ...(action === 'expire' && { options: { seconds: Number(seconds) } }),
+                                                        ...(Object.keys(options).length > 0 && { options }),
                                                         ...(all ? { selector: { pattern: effective } } : { ids: selected }),
                                                     },
                                                 })
@@ -272,7 +289,8 @@ export default function App() {
                                         {t(job.status)} · {t(job.action === 'delete' ? 'del' : job.action)} {job.options?.seconds} · {job.total}
                                     </h3>
                                     <code>
-                                        {job.selector?.pattern} {job.id}
+                                        {job.selector?.pattern} {job.options?.type && <>TYPE {job.options.type} · </>}
+                                        {job.id}
                                     </code>
                                     <p>
                                         {counts.map(c => (

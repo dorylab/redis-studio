@@ -24,7 +24,7 @@ for (const web of [true, false]) {
                     body: `<script>
  addEventListener("message",event=>{
  if(event.data.type!=='dory:hello')return;
- let port=event.ports[0];
+ let port=event.ports[0], task=null, ttlSeconds=-1, expiresAt=-1;
  if(!port){
  const channel=new MessageChannel();
  port=channel.port1;
@@ -32,11 +32,19 @@ for (const web of [true, false]) {
  }
  port.onmessage=({data:{id,method,params}})=>{
  const replies={
- redisPage:{pattern:"*",db:0,cursor:null,rows:[{key:"user:1001",type:"hash",ttlSeconds:-1}]},
- redisValue:{type:"hash",version:"abc",expiresAt:-1,items:[{field:"level",value:"normal"}]},
- pluginTask:{task:null}
+ redisPage:{pattern:"*",db:0,cursor:null,rows:[{key:"user:1001",type:"hash",ttlSeconds}]},
+ redisValue:{type:"hash",version:"abc",expiresAt,items:[{field:"level",value:"normal"}]},
+ pluginTask:{task}
  };
  if(method==="pluginTask"&&params.op==="change")window.last=params.change;
+ if(method==="pluginTask"&&params.op==="prepare"){
+ window.plan=params.plan;
+ task={id:"batch",status:"ready",action:"expire",selector:params.plan.selector,options:params.plan.options,total:1,end:1,offset:0,items:[]};
+ }
+ if(method==="pluginTask"&&params.op==="confirm"){
+ ttlSeconds=3600;expiresAt=Date.now()+3600000;
+ task={...task,status:"done",offset:1,success:1};
+ }
  const context={connectionName:"Local",locale:"${locale}",theme:"${web ? 'dark' : 'light'}"};
  port.postMessage({id,result:method==="getContext"?context:replies[method==="pluginTask"?method:params.method]});
  };
@@ -47,6 +55,25 @@ for (const web of [true, false]) {
             await page.goto(origin);
             const frame = page.frameLocator('iframe');
             await frame.getByText('user:1001', { exact: true }).click();
+            if (locale === 'en') {
+                await frame.locator('.browser .dory-select').click();
+                await frame.getByRole('option', { name: 'hash', exact: true }).click();
+                await frame.getByText('Batch', { exact: true }).click();
+                await frame.locator('.drawer .dory-select').first().click();
+                await frame.getByRole('option', { name: /All matches/ }).click();
+                await frame.getByText('Preview', { exact: true }).click();
+                await expect(frame.getByText(/Confirm batch/)).toBeVisible();
+                await expect(frame.locator('.drawer code').first()).toContainText('TYPE hash');
+                expect(await page.evaluate(() => Reflect.get(window, 'plan'))).toEqual({
+                    action: 'expire',
+                    selector: { pattern: '*' },
+                    options: { type: 'hash', seconds: 3600 },
+                });
+                await frame.getByText(/Confirm batch/).click();
+                await expect(frame.locator('.browser .row')).toContainText('3600s');
+                await expect(frame.locator('article .bar').first()).not.toContainText('∞');
+                await frame.getByText('×', { exact: true }).click();
+            }
             await frame.getByText('normal', { exact: true }).click();
             await frame.locator('textarea').fill('VIP');
             await frame.getByText(save, { exact: true }).click();

@@ -9,7 +9,7 @@ export const keyName = z
     .max(512)
     .refine(k => Buffer.byteLength(k) <= 512);
 const text = z.string().max(262144);
-const kind = z.enum(['string', 'hash', 'list', 'set', 'zset', 'stream', 'json']);
+export const kind = z.enum(['string', 'hash', 'list', 'set', 'zset', 'stream', 'json']);
 const input = z.strictObject({
     type: kind.optional(),
     op: z.enum(['set', 'remove', 'append', 'prepend', 'before', 'expiry']).optional(),
@@ -37,8 +37,10 @@ local function version()
 end
 `;
 }
-export async function version(c: Client, key: string, large = false) {
-    return z.string().parse(await c.eval(guard(large) + ' return version()', 1, key));
+export async function version(c: Client, key: string, large = false, type?: z.infer<typeof kind>) {
+    // Bind the type check to the snapshot in a single Redis turn. A separate TYPE can race a replacement.
+    const check = type ? "if redis.call('TYPE',k).ok~=ARGV[1] then return 'differentType' end " : '';
+    return z.string().parse(await c.eval(guard(large) + check + 'return version()', 1, key, type === 'json' ? 'ReJSON-RL' : (type ?? '')));
 }
 const mutate = `
 local before=version()

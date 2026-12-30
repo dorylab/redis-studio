@@ -1,6 +1,6 @@
 # Redis Studio
 
-Redis Studio 0.3.0 adds a key browser and reviewed changes for [Dory](https://github.com/dorylab/dory). It requires App API v2 and host capability 0.46.2. The signed App Center package has a separate release cycle.
+Redis Studio 0.3.1 provides a key browser and reviewed changes for [Dory](https://github.com/dorylab/dory). It requires App API v2 and host capability 0.46.2. The signed App Center package has a separate release cycle.
 
 ## Upgrading from 0.2.0
 
@@ -12,7 +12,7 @@ Redis Studio declares `approval: always`, `planChanges` and `redisVerify` in the
 
 Existing standalone connections keep their host, port, TLS, ACL and logical database settings. Choose Sentinel for a service name and Sentinel seeds, or Cluster for seed nodes and DB 0. Enter additional addresses as one host and port per line. Sentinel credentials and TLS are separate from data node credentials. Verify TLS certificates on untrusted networks. Cluster nodes and discovered primaries must be reachable from the Desktop host or the self-hosted Web server.
 
-The connection pattern sets the initial scan. Use Redis ACLs to restrict access. The pattern and the browser type filter are display controls. Native Explorer retains its bounded preview of up to 4,096 UTF-8 keys. Use the custom browser for incremental SCAN, exact key lookup and member pages.
+The connection pattern sets the initial scan. Use Redis ACLs to restrict access. All matches uses the scanned pattern and current type filter. Explicit selections use the checked keys. Neither filter restricts access to the connection. Native Explorer retains its bounded preview of up to 4,096 UTF-8 keys. Use the custom browser for incremental SCAN, exact key lookup and member pages.
 
 ## Changing data
 
@@ -26,6 +26,8 @@ Use Redis 7 or newer for writes. In addition to the relevant data commands, the 
 ## Batch tasks
 
 Select keys across pages or scan all matches of the displayed glob. The local Desktop host or Web server completes and deduplicates the scan before approval. SCAN does not provide a point-in-time snapshot. Unsupported keys, incomplete topology or a scan exceeding 100,000 keys block an all-match preview. Keys must be nonempty UTF-8 and at most 512 bytes.
+
+For type-filtered tasks, Work can pass `options.type` alongside the selector, for example `{"action":"delete","selector":{"pattern":"cache:*"},"options":{"type":"hash"}}`. The driver checks the type when capturing each version and when preparing a retry. The browser refreshes the key list and open details after each batch, including a stopped or failed task.
 
 Approve each batch separately for deletion, expiration in seconds or removal of TTL. Administrators can set DORY_PLUGIN_BATCH_LIMITS to a JSON object mapping organization IDs to limits with a wildcard fallback. The default is 1,000 keys. The 1 MiB automatic guard skips large keys. Individual review allows a bounded recheck up to 8 MiB. Truncated and binary string previews stay read-only.
 

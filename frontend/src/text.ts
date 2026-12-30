@@ -8,6 +8,7 @@ const copy = {
     ],
     delete: ['Delete key', '删除整键', 'キー削除', 'Eliminar clave'],
     unknownCount: ['Unknown', '结果未知', '不明', 'Desconocido'],
+    differentType: ['Type changed', '类型已变更', '型が変更されました', 'El tipo cambió'],
     large: ['Large key', '大键', '大きなキー', 'Clave grande'],
 
     keys: ['Keys', '键', 'キー', 'Claves'],
